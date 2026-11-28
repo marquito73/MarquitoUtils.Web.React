@@ -2,9 +2,12 @@
 using MarquitoUtils.Main.Sql.Services;
 using MarquitoUtils.Main.Translate.Services;
 using MarquitoUtils.Main.Translate.Tools;
+using MarquitoUtils.Web.React.Entities.JSON;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
+using System.Text.Json;
 using static MarquitoUtils.Main.Translate.Enums.Language.EnumLang;
 
 namespace MarquitoUtils.Web.React.Controllers
@@ -60,6 +63,49 @@ namespace MarquitoUtils.Web.React.Controllers
         protected string GetTranslation<T>(string translationKey)
         {
             return this.TranslateService.GetTranslation<T>(translationKey, this.GetCurrentLanguage());
+        }
+
+        protected JsonResult GetSuccessJsonResult(string resultMessage = "", string resultTitle = "", object content = null)
+        {
+            JsonResultContent result = new JsonResultContent()
+            {
+                State = Enums.JSON.EnumJsonResponseState.Success.ToString().ToLower(),
+                Title = resultTitle,
+                Message = resultMessage,
+                Data = content,
+            };
+
+            return this.GetJsonResult(result, 200);
+        }
+
+        protected JsonResult GetErrorJsonResult(string resultMessage = "", string resultTitle = "", object content = null, int statusCode = StatusCodes.Status400BadRequest)
+        {
+            JsonResultContent result = new JsonResultContent()
+            {
+                State = Enums.JSON.EnumJsonResponseState.Error.ToString().ToLower(),
+                Title = resultTitle,
+                Message = resultMessage,
+                Data = content,
+            };
+
+            return this.GetJsonResult(result, statusCode);
+        }
+
+        /// <summary>
+        /// Get JSON content result
+        /// </summary>
+        /// <param name="result">The content</param>
+        /// <param name="statusCode">The HTTP satus code</param>
+        /// <returns>JSON content result</returns>
+        private JsonResult GetJsonResult(JsonResultContent result, int statusCode)
+        {
+            return new JsonResult(result, new JsonSerializerOptions()
+            {
+                PropertyNamingPolicy = null,
+            })
+            {
+                StatusCode = statusCode,
+            };
         }
     }
 }
