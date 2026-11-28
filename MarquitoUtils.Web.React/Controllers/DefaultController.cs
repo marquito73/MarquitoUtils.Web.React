@@ -1,8 +1,8 @@
 ﻿using MarquitoUtils.Main.Sql.Context;
 using MarquitoUtils.Main.Sql.Services;
 using MarquitoUtils.Main.Translate.Services;
-using MarquitoUtils.Main.Translate.Tools;
 using MarquitoUtils.Web.React.Entities.JSON;
+using MarquitoUtils.Web.React.Tools;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -16,7 +16,7 @@ namespace MarquitoUtils.Web.React.Controllers
     /// The default controller for the application. This controller provides basic functionality for handling requests and responses, as well as access to the entity service and translate service.
     /// </summary>
     /// <typeparam name="DBContext">The type of the database context.</typeparam>
-    public abstract class DefaultController<DBContext> : ControllerBase
+    public abstract class DefaultController<DBContext> : ControllerBase, IDefaultController
         where DBContext : DefaultDbContext
     {
         /// <summary>
@@ -31,6 +31,11 @@ namespace MarquitoUtils.Web.React.Controllers
         /// The translate service
         /// </summary>
         protected ITranslateService TranslateService { get; set; }
+
+        /// <summary>
+        /// The web data engine used to handle form data and files in the controller.
+        /// </summary>
+        public WebDataEngine WebDataEngine { get; set; }
 
         /// <summary>
         /// Initializes a new instance of the controller.

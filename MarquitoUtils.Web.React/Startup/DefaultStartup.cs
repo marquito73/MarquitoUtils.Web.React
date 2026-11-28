@@ -8,6 +8,7 @@ using MarquitoUtils.Main.Sql.Entities.UserTracking;
 using MarquitoUtils.Main.Sql.Services;
 using MarquitoUtils.Main.Translate.Services;
 using MarquitoUtils.Web.React.Extensions;
+using MarquitoUtils.Web.React.Filters;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -59,14 +60,26 @@ namespace MarquitoUtils.Web.React.Startup
         }
 
         /// <summary>
+        /// Configures application-specific services.
+        /// </summary>
+        /// <param name="services">The service collection used to register custom services.</param>
+        protected abstract void ConfigureCustomServices(IServiceCollection services);
+
+        /// <summary>
         /// Registers the application services.
         /// </summary>
         /// <param name="services">The service collection to configure.</param>
-        public void ConfigureServices(IServiceCollection services)
+        private void ConfigureServices(IServiceCollection services)
         {
             services.AddProblemDetails();
+            services.AddDistributedMemoryCache();
+            services.AddDataProtection();
+            services.AddSession();
 
-            services.AddControllers();
+            services.AddControllers(options =>
+            {
+                options.Filters.Add<WebDataFilter>();
+            });
 
             // Add logging
             services.AddLogging();
@@ -77,15 +90,19 @@ namespace MarquitoUtils.Web.React.Startup
             services.AddSingleton(this.EntityService);
 
             this.ConfigureTranslations(services);
+
+            this.ConfigureCustomServices(services);
         }
 
         /// <summary>
         /// Configures the HTTP request pipeline and endpoint routing.
         /// </summary>
         /// <param name="app">The web application whose request pipeline is configured.</param>
-        public void Configure(WebApplication app)
+        private void Configure(WebApplication app)
         {
             app.UseExceptionHandler();
+
+            app.UseSession();
 
             if (app.Environment.IsDevelopment())
             {
