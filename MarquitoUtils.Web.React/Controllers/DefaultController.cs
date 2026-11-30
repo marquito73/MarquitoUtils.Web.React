@@ -112,5 +112,25 @@ namespace MarquitoUtils.Web.React.Controllers
                 StatusCode = statusCode,
             };
         }
+
+        #region Redirection
+
+        /// <summary>
+        /// Get redirect result
+        /// </summary>
+        /// <param name="redirectUrl">The url</param>
+        /// <returns>Redirect result</returns>
+        protected JsonResult GetRedirectResult(string url)
+        {
+            JsonResultContent result = new JsonResultContent()
+            {
+                State = Enums.JSON.EnumJsonResponseState.Success.ToString().ToLower(),
+                Data = url,
+            };
+
+            return this.GetJsonResult(result, 200);
+        }
+
+        #endregion Redirection
     }
 }
