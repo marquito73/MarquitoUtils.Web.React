@@ -1,4 +1,6 @@
 using MarquitoUtils.Main.Common.Tools;
+using MarquitoUtils.Main.Sql.Context;
+using MarquitoUtils.Web.React.Startup;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Hosting;
@@ -128,8 +130,9 @@ public static class HostingExtensions
         return app;
     }
 
-    public static WebApplicationBuilder UseStartup<TStartup>(this WebApplicationBuilder builder)
-        where TStartup : class
+    public static WebApplicationBuilder UseStartup<TStartup, DBContext>(this WebApplicationBuilder builder)
+        where DBContext : DefaultDbContext
+        where TStartup : DefaultStartup<DBContext>
     {
         TStartup startup = Activator.CreateInstance(typeof(TStartup), builder) as TStartup;
 

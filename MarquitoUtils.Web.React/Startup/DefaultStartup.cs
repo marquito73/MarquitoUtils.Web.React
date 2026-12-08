@@ -1,15 +1,12 @@
-﻿using MarquitoUtils.Main.Common.Tools;
-using MarquitoUtils.Main.Files.Services;
+﻿using MarquitoUtils.Main.Files.Services;
 using MarquitoUtils.Main.Sql.Context;
 using MarquitoUtils.Main.Sql.Entities;
-using MarquitoUtils.Main.Sql.Entities.History;
-using MarquitoUtils.Main.Sql.Entities.Translations;
-using MarquitoUtils.Main.Sql.Entities.UserTracking;
 using MarquitoUtils.Main.Sql.Services;
 using MarquitoUtils.Main.Translate.Services;
 using MarquitoUtils.Web.React.Extensions;
 using MarquitoUtils.Web.React.Filters;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using System.Reflection;
@@ -42,11 +39,11 @@ namespace MarquitoUtils.Web.React.Startup
         /// <param name="builder">The builder used to configure and build the web application.</param>
         public DefaultStartup(WebApplicationBuilder builder)
         {
-            // Configure the database context and initialize the entity and SQL script services.
-            this.ConfigureDatabaseContext();
-
             // Add service defaults & Aspire client integrations.
             builder.AddServiceDefaults();
+
+            // Configure the database context and initialize the entity and SQL script services.
+            this.ConfigureDatabaseContext(builder.Services);
 
             // Configure services for the application.
             this.ConfigureServices(builder.Services);
@@ -87,8 +84,6 @@ namespace MarquitoUtils.Web.React.Startup
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
             services.AddOpenApi();
 
-            services.AddSingleton(this.EntityService);
-
             this.ConfigureTranslations(services);
 
             this.ConfigureCustomServices(services);
@@ -126,56 +121,23 @@ namespace MarquitoUtils.Web.React.Startup
         /// <summary>
         /// Manage database
         /// </summary>
-        private void ConfigureDatabaseContext()
+        private void ConfigureDatabaseContext(IServiceCollection services)
         {
+            // Get the default database configuration from the file service
             DatabaseConfiguration databaseConfiguration =
                 this.FileService.GetDefaultDatabaseConfiguration();
 
+            // Init database context
+            DBContext db = DefaultDbContext
+            .GetDbContext<DBContext>(databaseConfiguration);
+
             // Init entity service
-            this.EntityService = new EntityService()
-            {
-                // Init startup db context
-                DbContext = DefaultDbContext
-                .GetDbContext<DBContext>(databaseConfiguration),
-            };
+            services.AddSingleton(db);
+            services.AddSingleton<DefaultDbContext>(db);
+            services.AddSingleton<IEntityService, EntityService>();
 
-            // Init sql script service
-            this.SqlScriptService = new SqlScriptService(databaseConfiguration)
-            {
-                EntityService = this.EntityService,
-            };
-
-            // Execute scripts
-            this.ManageSqlScripts();
-        }
-
-        /// <summary>
-        /// Manage sql scripts
-        /// </summary>
-        private void ManageSqlScripts()
-        {
-            // If script_history table not found, we need to create it
-            if (!this.SqlScriptService.CheckIfTableExist<ScriptHistory>())
-            {
-                // Get script for save all sql files executed and execute it
-                this.SqlScriptService.ExecuteEntitySqlScript<ScriptHistory>(false);
-            }
-            // Get script for translations and execute it
-            this.SqlScriptService.ExecuteEntitySqlScript<TranslationField>();
-            this.SqlScriptService.ExecuteEntitySqlScript<Translation>();
-            // Get script for user track history and execute it
-            this.SqlScriptService.ExecuteEntitySqlScript<UserTrackHistory>();
-            // Execute all entities scripts
-            typeof(DBContext).GetProperties()
-                .Where(prop => prop.PropertyType.IsGenericDbSetType())
-                .Select(prop => prop.PropertyType.GenericTypeArguments[0])
-                .Where(entityType =>
-                {
-                    return !entityType.Assembly.Equals(typeof(ScriptHistory).Assembly);
-                })
-                .ForEach(entityType => this.SqlScriptService.ExecuteEntitySqlScript(entityType));
-            // Flush eventual data
-            this.SqlScriptService.EntityService.FlushData(out Exception exception);
+            // Migrate the database to the latest version
+            db.Database.Migrate();
         }
 
         #endregion Database
