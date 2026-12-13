@@ -1,8 +1,11 @@
 ﻿using MarquitoUtils.Main.Common.Entities.Param;
 using MarquitoUtils.Main.Common.Enums;
 using MarquitoUtils.Main.Common.Tools;
+using MarquitoUtils.Web.React.Tools.Attributes;
 using Microsoft.AspNetCore.Http;
+using System.ComponentModel;
 using System.Globalization;
+using System.Reflection;
 using System.Text;
 
 namespace MarquitoUtils.Web.React.Tools
@@ -585,6 +588,80 @@ namespace MarquitoUtils.Web.React.Tools
             return resultDictionary;
         }
 
-        #endregion
+        #endregion Common for get data between query and form
+
+        /// <summary>
+        /// Populates an instance of type T from form parameters, using the FormParameterAttribute to map form fields to properties.
+        /// </summary>
+        /// <typeparam name="T">Model type to populate</typeparam>
+        /// <returns>Populated instance of type T</returns>
+        /// <exception cref="InvalidOperationException"></exception>
+        /// <exception cref="FormatException"></exception>
+        public T GetModelFromForm<T>() where T : class, new()
+        {
+            T model = new T();
+            foreach (PropertyInfo property in typeof(T).GetProperties(BindingFlags.Instance | BindingFlags.Public))
+            {
+                FormParameterAttribute? attribute = property.GetCustomAttribute<FormParameterAttribute>();
+                if (attribute == null)
+                {
+                    continue;
+                }
+                // Validate property accessibility and index parameters
+                if (property.SetMethod == null || !property.SetMethod.IsPublic)
+                {
+                    throw new InvalidOperationException($"Property {property.Name} must have a public setter.");
+                }
+
+                Type targetType = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
+                TypeConverter converter = TypeDescriptor.GetConverter(targetType);
+                if (!targetType.IsEnum && targetType != typeof(string) && !converter.CanConvertFrom(typeof(string)))
+                {
+                    throw new InvalidOperationException($"Property {property.Name} cannot be converted from a string.");
+                }
+
+                if (!this.FormParameters.Exists(parameter => parameter.ParameterName == attribute.Name))
+                {
+                    continue;
+                }
+
+                string value = this.GetStringFromForm(attribute.Name);
+                if (targetType != typeof(string) && string.IsNullOrWhiteSpace(value))
+                {
+                    if (Nullable.GetUnderlyingType(property.PropertyType) != null)
+                    {
+                        property.SetValue(model, null);
+                        continue;
+                    }
+                    throw new FormatException($"Form parameter '{attribute.Name}' cannot be empty.");
+                }
+
+                try
+                {
+                    object? converted;
+
+                    if (targetType == typeof(string))
+                    {
+                        converted = value;
+                    }
+                    else if (targetType.IsEnum)
+                    {
+                        converted = Enum.Parse(targetType, value);
+                    }
+                    else
+                    {
+                        converted = converter.ConvertFromString(null, CultureInfo.InvariantCulture, value);
+                    }
+
+                    property.SetValue(model, converted);
+                }
+                catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException or NotSupportedException)
+                {
+                    throw new FormatException($"The value of form parameter '{attribute.Name}' is invalid.", exception);
+                }
+            }
+
+            return model;
+        }
     }
 }

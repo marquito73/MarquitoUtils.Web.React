@@ -62,6 +62,11 @@ namespace MarquitoUtils.Web.React.Components.Grid
         /// </summary>
         [JsonPropertyName("Rows")]
         public IEnumerable<Row> SerializedRows => this.Rows.OrderBy(row => row.RowNumber);
+        /// <summary>
+        /// Loaded label for the grid, used for display purposes.
+        /// </summary>
+        [JsonPropertyName("LoadedLabel")]
+        public required string LoadedLabel { get; set; }
 
         /// <summary>
         /// React grid
