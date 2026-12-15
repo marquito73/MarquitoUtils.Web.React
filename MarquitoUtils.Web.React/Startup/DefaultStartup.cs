@@ -5,8 +5,13 @@ using MarquitoUtils.Main.Sql.Services;
 using MarquitoUtils.Main.Translate.Services;
 using MarquitoUtils.Web.React.Extensions;
 using MarquitoUtils.Web.React.Filters;
+using MarquitoUtils.Web.React.Session;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using System.Reflection;
@@ -56,6 +61,8 @@ namespace MarquitoUtils.Web.React.Startup
             app.Run();
         }
 
+        #region Services
+
         /// <summary>
         /// Configures application-specific services.
         /// </summary>
@@ -85,35 +92,9 @@ namespace MarquitoUtils.Web.React.Startup
             services.AddOpenApi();
 
             this.ConfigureTranslations(services);
+            this.ConfigureSession(services);
 
             this.ConfigureCustomServices(services);
-        }
-
-        /// <summary>
-        /// Configures the HTTP request pipeline and endpoint routing.
-        /// </summary>
-        /// <param name="app">The web application whose request pipeline is configured.</param>
-        private void Configure(WebApplication app)
-        {
-            app.UseExceptionHandler();
-
-            app.UseSession();
-
-            if (app.Environment.IsDevelopment())
-            {
-                app.MapOpenApi();
-            }
-
-            app.MapDefaultEndpoints();
-
-            app.UseFileServer();
-
-            app.UseRouting();
-
-            app.UseEndpoints(endpoint =>
-            {
-                endpoint.MapControllers();
-            });
         }
 
         #region Database
@@ -156,6 +137,62 @@ namespace MarquitoUtils.Web.React.Startup
             translateService = new TranslateService(translations);
 
             services.AddSingleton(translateService);
+        }
+
+        private void ConfigureSession(IServiceCollection services)
+        {
+            services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
+            {
+                options.Cookie.Name = ".WattCRM.Session";
+                options.Cookie.HttpOnly = true;
+                options.Cookie.IsEssential = true;
+                options.Cookie.SameSite = SameSiteMode.Strict;
+                options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+                options.ExpireTimeSpan = TimeSpan.FromHours(8);
+                options.SlidingExpiration = true;
+                options.Events.OnRedirectToLogin = async context =>
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    await context.Response.WriteAsJsonAsync(new { State = "session-expired", Title = "", Message = "Session expirée.", Data = (string?)null },
+                        new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = null });
+                };
+            });
+            services.AddOptions<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme)
+                .Configure<IDistributedCache>((options, cache) => options.SessionStore = new SessionTicketStore(cache));
+            services.AddAuthorization(options =>
+                options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+        }
+
+        #endregion Services
+
+        /// <summary>
+        /// Configures the HTTP request pipeline and endpoint routing.
+        /// </summary>
+        /// <param name="app">The web application whose request pipeline is configured.</param>
+        private void Configure(WebApplication app)
+        {
+            app.UseExceptionHandler();
+
+            app.UseSession();
+
+            app.UseFileServer();
+
+            if (app.Environment.IsDevelopment())
+            {
+                app.MapOpenApi();
+            }
+
+            app.MapDefaultEndpoints();
+
+            app.UseRouting();
+
+            app.UseAuthentication();
+            app.UseAuthorization();
+
+            app.UseEndpoints(endpoint =>
+            {
+                endpoint.MapControllers();
+            });
         }
     }
 }
