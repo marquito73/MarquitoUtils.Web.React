@@ -1,3 +1,5 @@
+using MarquitoUtils.Web.React.Enums.Components;
+
 namespace MarquitoUtils.Web.React.Components.Grid
 {
     /// <summary>
@@ -19,6 +21,10 @@ namespace MarquitoUtils.Web.React.Components.Grid
         /// Whether the action is disabled.
         /// </summary>
         public bool Disabled { get; set; }
+
+        public ButtonVariant Variant { get; set; } = ButtonVariant.Primary;
+
+        public string BackgroundColor { get; set; } = string.Empty;
 
         /// <summary>
         /// Creates a row action with the specified identifier and caption.
