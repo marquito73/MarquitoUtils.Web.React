@@ -102,23 +102,32 @@ namespace MarquitoUtils.Web.React.Startup
         /// <summary>
         /// Manage database
         /// </summary>
+        /// <param name="services">The service collection to configure.</param>
         private void ConfigureDatabaseContext(IServiceCollection services)
         {
             // Get the default database configuration from the file service
             DatabaseConfiguration databaseConfiguration =
                 this.FileService.GetDefaultDatabaseConfiguration();
 
-            // Init database context
-            DBContext db = DefaultDbContext
-            .GetDbContext<DBContext>(databaseConfiguration);
+            // Migrate with a separate context before handling requests.
+            using (DBContext db = DefaultDbContext.GetDbContext<DBContext>(databaseConfiguration))
+            {
+                db.Database.Migrate();
+            }
 
-            // Init entity service
-            services.AddSingleton(db);
-            services.AddSingleton<DefaultDbContext>(db);
-            services.AddSingleton<IEntityService, EntityService>();
+            RegisterDatabaseServices(services, databaseConfiguration);
+        }
 
-            // Migrate the database to the latest version
-            db.Database.Migrate();
+        /// <summary>
+        /// Registers a separate database context and entity service for each scope.
+        /// </summary>
+        /// <param name="databaseConfiguration">The database configuration.</param>
+        /// <param name="services">The service collection to configure.</param>
+        public static void RegisterDatabaseServices(IServiceCollection services, DatabaseConfiguration databaseConfiguration)
+        {
+            services.AddScoped(_ => DefaultDbContext.GetDbContext<DBContext>(databaseConfiguration));
+            services.AddScoped<DefaultDbContext>(provider => provider.GetRequiredService<DBContext>());
+            services.AddScoped<IEntityService, EntityService>();
         }
 
         #endregion Database
