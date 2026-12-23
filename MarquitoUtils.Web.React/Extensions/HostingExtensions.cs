@@ -132,7 +132,28 @@ public static class HostingExtensions
 
     public static WebApplicationBuilder UseStartup<TStartup, DBContext>(this WebApplicationBuilder builder)
         where DBContext : DefaultDbContext
-        where TStartup : DefaultStartup<DBContext>
+        where TStartup : DefaultDbStartup<DBContext>
+    {
+        TStartup startup = Activator.CreateInstance(typeof(TStartup), builder) as TStartup;
+
+        if (Utils.IsNull(startup))
+        {
+            throw new InvalidOperationException($"Could not create an instance of {typeof(TStartup).FullName}.");
+        }
+
+        var configureServicesMethod = typeof(TStartup).GetMethod("ConfigureServices");
+        if (Utils.IsNull(configureServicesMethod))
+        {
+            throw new InvalidOperationException($"Could not find a method named 'ConfigureServices' in {typeof(TStartup).FullName}.");
+        }
+
+        configureServicesMethod.Invoke(startup, new object[] { builder.Services });
+
+        return builder;
+    }
+
+    public static WebApplicationBuilder UseStartup<TStartup>(this WebApplicationBuilder builder)
+        where TStartup : DefaultStartup
     {
         TStartup startup = Activator.CreateInstance(typeof(TStartup), builder) as TStartup;
 

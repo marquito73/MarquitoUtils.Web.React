@@ -1,6 +1,4 @@
-﻿using MarquitoUtils.Main.Sql.Context;
-using MarquitoUtils.Main.Sql.Services;
-using MarquitoUtils.Main.Translate.Services;
+﻿using MarquitoUtils.Main.Translate.Services;
 using MarquitoUtils.Web.React.Entities.JSON;
 using MarquitoUtils.Web.React.Tools;
 using Microsoft.AspNetCore.Http;
@@ -13,20 +11,14 @@ using static MarquitoUtils.Main.Translate.Enums.Language.EnumLang;
 namespace MarquitoUtils.Web.React.Controllers
 {
     /// <summary>
-    /// The default controller for the application. This controller provides basic functionality for handling requests and responses, as well as access to the entity service and translate service.
+    /// The default controller for the application. This controller provides basic functionality for handling requests and responses, as well as access to the translate service.
     /// </summary>
-    /// <typeparam name="DBContext">The type of the database context.</typeparam>
-    public abstract class DefaultController<DBContext> : ControllerBase, IDefaultController
-        where DBContext : DefaultDbContext
+    public abstract class DefaultController : ControllerBase, IDefaultController
     {
         /// <summary>
         /// The logger used to log controller activity
         /// </summary>
-        protected ILogger<DefaultController<DBContext>> Logger { get; set; }
-        /// <summary>
-        /// The entity service
-        /// </summary>
-        protected IEntityService EntityService { get; set; }
+        protected ILogger<DefaultController> Logger { get; set; }
         /// <summary>
         /// The translate service
         /// </summary>
@@ -41,12 +33,10 @@ namespace MarquitoUtils.Web.React.Controllers
         /// Initializes a new instance of the controller.
         /// </summary>
         /// <param name="logger">The logger used to log controller activity.</param>
-        /// <param name="entityService">The service used to access entities.</param>
         /// <param name="translateService">The service used to translate text.</param>
-        public DefaultController(ILogger<DefaultController<DBContext>> logger, IEntityService entityService, ITranslateService translateService)
+        public DefaultController(ILogger<DefaultController> logger, ITranslateService translateService)
         {
             this.Logger = logger;
-            this.EntityService = entityService;
             this.TranslateService = translateService;
         }
 

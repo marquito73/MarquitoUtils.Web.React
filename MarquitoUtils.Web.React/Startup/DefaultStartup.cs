@@ -1,8 +1,4 @@
-﻿using MarquitoUtils.Main.Files.Services;
-using MarquitoUtils.Main.Sql.Context;
-using MarquitoUtils.Main.Sql.Entities;
-using MarquitoUtils.Main.Sql.Services;
-using MarquitoUtils.Main.Translate.Services;
+﻿using MarquitoUtils.Main.Translate.Services;
 using MarquitoUtils.Web.React.Extensions;
 using MarquitoUtils.Web.React.Filters;
 using MarquitoUtils.Web.React.Session;
@@ -10,7 +6,6 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -19,36 +14,25 @@ using System.Reflection;
 namespace MarquitoUtils.Web.React.Startup
 {
     /// <summary>
-    /// Provides the base startup configuration for a web application using the specified database context.
+    /// Provides the base startup configuration for a web application.
     /// </summary>
-    /// <typeparam name="DBContext">The database context type used by the application.</typeparam>
-    public abstract class DefaultStartup<DBContext>
-        where DBContext : DefaultDbContext
+    public abstract class DefaultStartup
     {
-        /// <summary>
-        /// Gets the file service used for managing files in the application.
-        /// </summary>
-        private IFileService FileService { get; } = new FileService();
-        /// <summary>
-        /// Gets or sets the entity service.
-        /// </summary>
-        private IEntityService EntityService { get; set; }
-        /// <summary>
-        /// Gets or sets the SQL script service used for executing SQL scripts in the application.
-        /// </summary>
-        private ISqlScriptService SqlScriptService { get; set; }
-
         /// <summary>
         /// Configures and runs the web application.
         /// </summary>
         /// <param name="builder">The builder used to configure and build the web application.</param>
-        public DefaultStartup(WebApplicationBuilder builder)
+        /// <param name="useDatabase">Indicates whether to use the database.</param>
+        public DefaultStartup(WebApplicationBuilder builder, bool useDatabase = false)
         {
             // Add service defaults & Aspire client integrations.
             builder.AddServiceDefaults();
 
-            // Configure the database context and initialize the entity and SQL script services.
-            this.ConfigureDatabaseContext(builder.Services);
+            if (useDatabase)
+            {
+                // Configure the database context and initialize the entity and SQL script services.
+                this.ConfigureDatabaseContext(builder.Services);
+            }
 
             // Configure services for the application.
             this.ConfigureServices(builder.Services);
@@ -62,6 +46,14 @@ namespace MarquitoUtils.Web.React.Startup
         }
 
         #region Services
+
+        /// <summary>
+        /// Manage database
+        /// </summary>
+        /// <param name="services">The service collection to configure.</param>
+        protected virtual void ConfigureDatabaseContext(IServiceCollection services)
+        {
+        }
 
         /// <summary>
         /// Configures application-specific services.
@@ -96,41 +88,6 @@ namespace MarquitoUtils.Web.React.Startup
 
             this.ConfigureCustomServices(services);
         }
-
-        #region Database
-
-        /// <summary>
-        /// Manage database
-        /// </summary>
-        /// <param name="services">The service collection to configure.</param>
-        private void ConfigureDatabaseContext(IServiceCollection services)
-        {
-            // Get the default database configuration from the file service
-            DatabaseConfiguration databaseConfiguration =
-                this.FileService.GetDefaultDatabaseConfiguration();
-
-            // Migrate with a separate context before handling requests.
-            using (DBContext db = DefaultDbContext.GetDbContext<DBContext>(databaseConfiguration))
-            {
-                db.Database.Migrate();
-            }
-
-            RegisterDatabaseServices(services, databaseConfiguration);
-        }
-
-        /// <summary>
-        /// Registers a separate database context and entity service for each scope.
-        /// </summary>
-        /// <param name="databaseConfiguration">The database configuration.</param>
-        /// <param name="services">The service collection to configure.</param>
-        public static void RegisterDatabaseServices(IServiceCollection services, DatabaseConfiguration databaseConfiguration)
-        {
-            services.AddScoped(_ => DefaultDbContext.GetDbContext<DBContext>(databaseConfiguration));
-            services.AddScoped<DefaultDbContext>(provider => provider.GetRequiredService<DBContext>());
-            services.AddScoped<IEntityService, EntityService>();
-        }
-
-        #endregion Database
 
         /// <summary>
         /// Loads translations from the configured resource file and registers the translation service as a singleton.
