@@ -4,7 +4,6 @@ using MarquitoUtils.Web.React.Tools;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
-using System.Globalization;
 using System.Text.Json;
 using static MarquitoUtils.Main.Translate.Enums.Language.EnumLang;
 
@@ -46,7 +45,7 @@ namespace MarquitoUtils.Web.React.Controllers
         /// <returns>The current language</returns>
         protected LanguageType GetCurrentLanguage()
         {
-            return LanguageUtils.GetLanguage(CultureInfo.CurrentCulture);
+            return LanguageUtils.GetLanguage(this.WebDataEngine.CurrentLanguage);
         }
 
         /// <summary>
